@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { LogoutButton } from '@/components/logout-button';
+import { AdminNav } from '@/components/admin-nav';
 import { UserManagementClient } from './user-management-client';
 
 export const dynamic = 'force-dynamic';
@@ -51,6 +52,7 @@ export default async function AdminUsersPage() {
           </div>
         </div>
       </header>
+      <AdminNav />
       <main className="mx-auto max-w-6xl p-6">
         <UserManagementClient users={users || []} currentUserId={user.id} />
       </main>
