@@ -1,7 +1,7 @@
 // src/app/pos/PosUI.tsx
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -11,6 +11,29 @@ import Link from 'next/link';
 import { rupeesToPaisa, formatMoney } from '@/lib/money';
 import { checkoutSale } from '@/app/pos/actions';
 
+interface Product {
+  id: string;
+  name: string;
+  barcode: string | null;
+  price_paisa: number;
+  stock_qty: number;
+  category_id: string | null;
+  is_active: boolean;
+}
+
+interface CartItem extends Product {
+  qty: number;
+}
+
+interface PosUIProps {
+  userName: string;
+  userRole: string;
+  businessName: string;
+  currency: string;
+  taxRateBps: number;
+  products: Product[];
+}
+
 export default function PosUI({
   userName,
   userRole,
@@ -18,19 +41,19 @@ export default function PosUI({
   currency,
   taxRateBps,
   products,
-}) {
+}: PosUIProps) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('');
   const [barcode, setBarcode] = useState('');
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [discountRupees, setDiscountRupees] = useState('0');
-  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [paymentMethod, setPaymentMethod] = useState<string>('cash');
   const [cashTendered, setCashTendered] = useState('0');
   const [statusMessage, setStatusMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const idempotencyKeyRef = useRef(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
-  // Reset idempotency on cart or related changes
+  // Reset idempotency when cart or related inputs change
   useEffect(() => {
     idempotencyKeyRef.current = null;
   }, [cart, discountRupees, paymentMethod]);
@@ -39,7 +62,7 @@ export default function PosUI({
     .filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()))
     .filter(p => (categoryFilter ? p.category_id === categoryFilter : true));
 
-  const addToCart = (product, qty = 1) => {
+  const addToCart = (product: Product, qty = 1) => {
     setCart(prev => {
       const existing = prev.find(i => i.id === product.id);
       if (existing) {
@@ -50,7 +73,7 @@ export default function PosUI({
     });
   };
 
-  const handleBarcodeEnter = (e) => {
+  const handleBarcodeEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       const prod = products.find(p => p.barcode === barcode);
       if (prod) addToCart(prod);
@@ -110,11 +133,11 @@ export default function PosUI({
           <CardHeader><CardTitle>Search / Add Products</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <Input placeholder="Search products..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <Select value={categoryFilter} onValueChange={(value) => setCategoryFilter(value ?? '')}>
               <SelectTrigger><SelectValue placeholder="All categories" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="">All categories</SelectItem>
-                {/* Category options could be populated dynamically */}
+                {/* Category options can be populated dynamically */}
               </SelectContent>
             </Select>
             <div className="grid grid-cols-4 gap-2">
@@ -147,11 +170,23 @@ export default function PosUI({
             ))}
             <div className="flex items-center space-x-2 mt-4">
               <span>Discount (₹):</span>
-              <Input className="w-24" value={discountRupees} onChange={e => setDiscountRupees(e.target.value)} />
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                className="w-24"
+                value={discountRupees}
+                onChange={e => {
+                  const raw = e.target.value;
+                  const num = Math.max(0, parseFloat(raw) || 0);
+                  const rounded = Math.round(num * 100) / 100;
+                  setDiscountRupees(rounded.toString());
+                }}
+              />
             </div>
             <div className="flex items-center space-x-2 mt-2">
               <span>Payment Method:</span>
-              <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+              <Select value={paymentMethod} onValueChange={(value) => setPaymentMethod(value ?? '')}>
                 <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="cash">Cash</SelectItem>

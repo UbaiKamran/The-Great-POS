@@ -32,8 +32,8 @@ export async function checkoutSale(payload: any) {
 
   const supabase = await createClient();
 
-  // Prepare items as JSONB for the DB function
-  const p_items = JSON.stringify(items);
+  // Prepare items as JSONB for the DB function (pass array directly)
+  const p_items = items;
 
   const { data, error } = await supabase.rpc("create_sale", {
     p_items,
@@ -43,19 +43,26 @@ export async function checkoutSale(payload: any) {
   });
 
   if (error) {
+    // Log detailed error server‑side for debugging
+    console.error('Checkout RPC error', {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
     // The database prefixes errors with a code word, map to friendly text
     const msg = error.message as string;
-    if (msg.startsWith("INSUFFICIENT_STOCK")) {
-      return { error: "Insufficient stock for selected product(s)." };
+    if (msg.startsWith('INSUFFICIENT_STOCK')) {
+      return { error: 'Insufficient stock for selected product(s).' };
     }
-    if (msg.startsWith("DISCOUNT_TOO_HIGH")) {
-      return { error: "Discount exceeds allowed limit." };
+    if (msg.startsWith('DISCOUNT_TOO_HIGH')) {
+      return { error: 'Discount exceeds allowed limit.' };
     }
-    if (msg.startsWith("INACTIVE_PRODUCT")) {
-      return { error: "One or more selected products are inactive." };
+    if (msg.startsWith('INACTIVE_PRODUCT')) {
+      return { error: 'One or more selected products are inactive.' };
     }
     // Fallback generic error
-    return { error: "Checkout failed. Please try again." };
+    return { error: 'Checkout failed. Please try again.' };
   }
 
   // Expected data: { sale_id, invoice_no, total_paisa }
