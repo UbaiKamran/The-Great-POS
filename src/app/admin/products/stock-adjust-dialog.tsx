@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { adjustProductStock } from './actions';
 import { ProductItem } from './product-dialog';
-import { X, AlertCircle, ArrowUpRight, ArrowDownRight, Package } from 'lucide-react';
+import { X, AlertCircle, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 
 interface StockAdjustDialogProps {
   product: ProductItem | null;

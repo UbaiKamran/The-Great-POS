@@ -34,7 +34,6 @@ async function main() {
 
   if (adminErr) {
     if (adminErr.message.includes('already registered')) {
-      const { data: existing } = await supabase.from('profiles').select('id').limit(1);
       const { data: usersList } = await supabase.auth.admin.listUsers();
       adminId = usersList.users.find((u) => u.email === adminEmail)?.id || null;
       console.log(`Admin user already exists (${adminEmail})`);

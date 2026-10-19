@@ -9,3 +9,11 @@
 8. Secrets: strictly in .env.local, never commit.
 9. Validation: validate all input with Zod schemas.
 10. Code Style: keep files modular, focused, and small.
+
+## Project Structure
+- `src/app`: Next.js routes and page-specific components
+- `src/components`: Shared components (`ui/` for shadcn UI)
+- `src/lib`: Supabase clients, money math, validations, utils
+- `scripts`: Database seed script and SQL verification tests
+- `supabase`: Database migrations, config, and schema
+- `design-system`: Design specs and brand documentation

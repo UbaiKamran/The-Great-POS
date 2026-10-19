@@ -44,11 +44,8 @@ interface PosUIProps {
 const CASHIER_MAX_DISCOUNT_PCT = 10; // percent of subtotal
 
 export default function PosUI({
-  userName,
   userRole,
-  businessName,
   currency,
-  taxRateBps,
   products,
 }: PosUIProps) {
   const router = useRouter();

@@ -4,7 +4,6 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { formatMoney } from "@/lib/money";
 
 const checkoutSchema = z.object({
   items: z.array(
@@ -23,7 +22,7 @@ const checkoutSchema = z.object({
  * Returns { success: true, invoice_no, total_paisa } on success
  * or { error: string } on failure with user‑friendly messages.
  */
-export async function checkoutSale(payload: any) {
+export async function checkoutSale(payload: unknown) {
   const parseResult = checkoutSchema.safeParse(payload);
   if (!parseResult.success) {
     return { error: parseResult.error.issues[0]?.message || "Invalid checkout data" };

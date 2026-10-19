@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { LogoutButton } from '@/components/logout-button';
 import { AdminNav } from '@/components/admin-nav';
 import { ProductsManagementClient } from './products-management-client';
+import { ProductItem } from './product-dialog';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,7 +93,7 @@ export default async function AdminProductsPage({ searchParams }: PageProps) {
       <AdminNav />
       <main className="mx-auto max-w-6xl p-6">
         <ProductsManagementClient
-          products={(products as any) || []}
+          products={(products as unknown as ProductItem[]) || []}
           categories={categories || []}
           totalCount={count ?? 0}
           currentPage={currentPage}
