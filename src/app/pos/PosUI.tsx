@@ -5,10 +5,16 @@ import React, { useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import Link from 'next/link';
+import {
+  Search,
+  ScanBarcode,
+  Minus,
+  Plus,
+  Trash2,
+  ShoppingCart,
+  CheckCircle2,
+} from 'lucide-react';
 import { rupeesToPaisa, formatMoney } from '@/lib/money';
 import { checkoutSale } from '@/app/pos/actions';
 
@@ -162,7 +168,7 @@ export default function PosUI({
       idempotencyKeyRef.current = null;
     } else if (result.success) {
       setStatusMessage({
-        text: `Sale complete - Invoice #${result.invoice_no}, Total ${totalRupees}`,
+        text: `Sale complete — Invoice #${result.invoice_no}, Total ${totalRupees}`,
         kind: 'success',
       });
       setCart([]);
@@ -175,271 +181,385 @@ export default function PosUI({
     setIsSubmitting(false);
   };
 
+  // Stock label helpers
+  const stockLabel = (qty: number) => {
+    if (qty === 0) return { text: 'Out of stock', color: 'text-[#DC2626]' };
+    if (qty <= 5) return { text: `Low — ${qty} left`, color: 'text-[#B45309]' };
+    return { text: `${qty} in stock`, color: 'text-[#15803D]' };
+  };
+
+  const rubikFont = { fontFamily: 'var(--font-rubik, system-ui, sans-serif)' } as React.CSSProperties;
+
   return (
-    <main className="mx-auto max-w-7xl p-4 lg:p-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <main className="mx-auto max-w-7xl p-6">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
 
-          <div className="lg:col-span-2 space-y-4">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle>Products</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Search products..."
-                    value={searchTerm}
-                    onChange={e => setSearchTerm(e.target.value)}
-                    className="flex-1"
-                  />
-                  <Input
-                    placeholder="Scan barcode..."
-                    value={barcode}
-                    onChange={e => setBarcode(e.target.value)}
-                    onKeyDown={handleBarcodeEnter}
-                    className="w-44"
-                  />
-                </div>
+        {/* ── Left: Products ── */}
+        <div className="flex-1 min-w-0 space-y-4">
 
-                {categories.length > 0 && (
-                  <Select value={categoryFilter} onValueChange={v => setCategoryFilter(v === '__all__' ? '' : (v ?? ''))}>
-                    <SelectTrigger className="w-48">
-                      <SelectValue placeholder="All categories" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__all__">All categories</SelectItem>
-                      {categories.map(cid => (
-                        <SelectItem key={cid!} value={cid!}>{cid}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
-                  {filteredProducts.map(p => {
-                    const outOfStock = p.stock_qty === 0;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        disabled={outOfStock}
-                        onClick={() => addToCart(p)}
-                        className={[
-                          'flex flex-col items-start rounded-lg border p-3 text-left transition-colors',
-                          outOfStock
-                            ? 'cursor-not-allowed border-border bg-muted/40 opacity-50'
-                            : 'cursor-pointer border-border bg-card hover:border-primary hover:bg-primary/5 active:scale-[0.98]',
-                        ].join(' ')}
-                      >
-                        <span className="line-clamp-2 text-sm font-medium leading-tight">{p.name}</span>
-                        <span className="mt-1 text-sm font-semibold text-primary">
-                          {formatMoney(p.price_paisa, currency)}
-                        </span>
-                        <span className={`mt-0.5 text-xs ${outOfStock ? 'text-destructive' : 'text-muted-foreground'}`}>
-                          {outOfStock ? 'Out of stock' : `Stock: ${p.stock_qty}`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                  {filteredProducts.length === 0 && (
-                    <p className="col-span-full py-8 text-center text-sm text-muted-foreground">
-                      No products match your search.
-                    </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+          {/* Search + Barcode row */}
+          <div className="flex gap-3">
+            <div className="relative flex-1">
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none"
+                aria-hidden="true"
+              />
+              <Input
+                placeholder="Search products…"
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="h-11 pl-9 rounded-lg border-border focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <div className="relative w-44">
+              <ScanBarcode
+                className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none"
+                aria-hidden="true"
+              />
+              <Input
+                placeholder="Scan barcode…"
+                value={barcode}
+                onChange={e => setBarcode(e.target.value)}
+                onKeyDown={handleBarcodeEnter}
+                className="h-11 pl-9 rounded-lg border-border focus:ring-2 focus:ring-primary"
+              />
+            </div>
           </div>
 
-          <div className="space-y-4">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle>Cart</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {cart.length === 0 && (
-                  <p className="py-4 text-center text-sm text-muted-foreground">Cart is empty</p>
+          {/* Category pills */}
+          {categories.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('')}
+                className={[
+                  'rounded-full border px-4 py-1.5 text-sm font-medium transition-colors duration-150',
+                  categoryFilter === ''
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-border bg-card text-foreground hover:border-primary hover:text-primary',
+                ].join(' ')}
+              >
+                All
+              </button>
+              {categories.map(cid => (
+                <button
+                  key={cid!}
+                  type="button"
+                  onClick={() => setCategoryFilter(cid!)}
+                  className={[
+                    'rounded-full border px-4 py-1.5 text-sm font-medium transition-colors duration-150',
+                    categoryFilter === cid
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-border bg-card text-foreground hover:border-primary hover:text-primary',
+                  ].join(' ')}
+                >
+                  {cid}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Product grid */}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            {filteredProducts.map(p => {
+              const outOfStock = p.stock_qty === 0;
+              const stock = stockLabel(p.stock_qty);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={outOfStock}
+                  onClick={() => addToCart(p)}
+                  aria-label={`Add ${p.name} to cart`}
+                  className={[
+                    'flex flex-col items-start rounded-xl border p-3 text-left transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary',
+                    outOfStock
+                      ? 'cursor-not-allowed border-border bg-muted/40 opacity-50'
+                      : 'cursor-pointer border-border bg-card hover:border-primary active:scale-[0.98]',
+                  ].join(' ')}
+                >
+                  <span className="line-clamp-2 text-sm font-medium leading-snug text-foreground">
+                    {p.name}
+                  </span>
+                  <span
+                    className="mt-1 text-sm font-semibold tabular-nums text-primary"
+                    style={rubikFont}
+                  >
+                    {formatMoney(p.price_paisa, currency)}
+                  </span>
+                  <span className={`mt-0.5 text-xs ${stock.color}`}>
+                    {stock.text}
+                  </span>
+                </button>
+              );
+            })}
+            {filteredProducts.length === 0 && (
+              <p className="col-span-full py-8 text-center text-sm text-muted-foreground">
+                No products match your search.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* ── Right: Cart ── */}
+        <div className="w-full lg:w-[400px] lg:shrink-0 lg:sticky lg:top-6">
+          <div className="rounded-xl border border-border bg-card">
+            {/* Cart header */}
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
+              <h2 className="text-base font-semibold text-foreground" style={rubikFont}>
+                Cart
+                {cart.length > 0 && (
+                  <Badge variant="secondary" className="ml-2 tabular-nums">
+                    {cart.length}
+                  </Badge>
                 )}
-                <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+              </h2>
+            </div>
+
+            <div className="space-y-4 p-5">
+              {/* Empty state */}
+              {cart.length === 0 && (
+                <div className="flex flex-col items-center gap-2 py-8 text-muted-foreground">
+                  <ShoppingCart className="h-10 w-10 opacity-30" aria-hidden="true" />
+                  <p className="text-sm">Cart is empty</p>
+                </div>
+              )}
+
+              {/* Cart items */}
+              {cart.length > 0 && (
+                <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
                   {cart.map(item => (
-                    <div key={item.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2"
+                    >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{item.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatMoney(item.price_paisa * item.qty, currency)}
+                        <p className="truncate text-sm font-medium text-foreground">{item.name}</p>
+                        <p className="text-xs tabular-nums text-muted-foreground" style={rubikFont}>
+                          {formatMoney(item.price_paisa, currency)} × {item.qty}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-6 w-6 p-0"
+                        {/* Minus */}
+                        <button
+                          type="button"
+                          aria-label="Decrease quantity"
+                          className="flex h-[40px] w-[40px] items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-primary hover:text-primary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary"
                           onClick={() =>
                             handleCartChange(c =>
                               c.map(i => i.id === item.id ? { ...i, qty: Math.max(i.qty - 1, 1) } : i)
                             )
                           }
-                        >-</Button>
-                        <span className="w-6 text-center text-sm">{item.qty}</span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-6 w-6 p-0"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        {/* Qty */}
+                        <span
+                          className="w-7 text-center text-sm font-semibold tabular-nums text-foreground"
+                          style={rubikFont}
+                        >
+                          {item.qty}
+                        </span>
+                        {/* Plus */}
+                        <button
+                          type="button"
+                          aria-label="Increase quantity"
                           disabled={item.qty >= item.stock_qty}
+                          className="flex h-[40px] w-[40px] items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-primary hover:text-primary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
                           onClick={() =>
                             handleCartChange(c =>
                               c.map(i => i.id === item.id ? { ...i, qty: Math.min(i.qty + 1, item.stock_qty) } : i)
                             )
                           }
-                        >+</Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          className="h-6 px-2 text-xs"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        {/* Remove */}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.name} from cart`}
+                          className="flex h-[40px] w-[40px] items-center justify-center rounded-lg border border-border bg-card text-[#DC2626] hover:border-[#DC2626] transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
                           onClick={() => handleCartChange(c => c.filter(i => i.id !== item.id))}
-                        >X</Button>
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
                   ))}
                 </div>
+              )}
 
-                <div className="flex items-center gap-2 pt-1">
-                  <label className="shrink-0 text-sm">Discount (Rs):</label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="w-24"
-                    value={discountRupees}
-                    onChange={e => {
-                      const raw = e.target.value;
-                      const num = Math.max(0, parseFloat(raw) || 0);
-                      const rounded = Math.round(num * 100) / 100;
-                      setDiscountRupees(rounded.toString());
-                      resetIdempotency();
-                    }}
-                  />
+              {/* Subtotal */}
+              {cart.length > 0 && (
+                <div className="flex items-center justify-between text-sm text-muted-foreground">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums" style={rubikFont}>
+                    {formatMoney(subtotalPaisa, currency)}
+                  </span>
                 </div>
+              )}
 
-                {discountExceedsSubtotal && (
-                  <p className="text-xs font-medium text-destructive">
-                    Discount exceeds subtotal -- reduce it to proceed.
-                  </p>
-                )}
-                {cashierDiscountWarning && !discountExceedsSubtotal && (
-                  <p className="text-xs font-medium text-destructive">
-                    Discount exceeds {CASHIER_MAX_DISCOUNT_PCT}% -- not allowed for cashiers.
-                  </p>
-                )}
+              {/* Discount */}
+              <div className="flex items-center gap-2">
+                <label htmlFor="discount-input" className="shrink-0 text-sm text-muted-foreground">
+                  Discount (Rs)
+                </label>
+                <Input
+                  id="discount-input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className="h-11 w-28 rounded-lg tabular-nums focus:ring-2 focus:ring-primary"
+                  value={discountRupees}
+                  onChange={e => {
+                    const raw = e.target.value;
+                    const num = Math.max(0, parseFloat(raw) || 0);
+                    const rounded = Math.round(num * 100) / 100;
+                    setDiscountRupees(rounded.toString());
+                    resetIdempotency();
+                  }}
+                />
+              </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="shrink-0 text-sm">Payment:</label>
-                  <Select
-                    value={paymentMethod}
-                    onValueChange={v => {
-                      setPaymentMethod(v ?? 'cash');
-                      resetIdempotency();
-                    }}
-                  >
-                    <SelectTrigger className="w-32">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="cash">Cash</SelectItem>
-                      <SelectItem value="card">Card</SelectItem>
-                      <SelectItem value="online">Online</SelectItem>
-                    </SelectContent>
-                  </Select>
+              {discountExceedsSubtotal && (
+                <p className="text-xs font-medium text-[#DC2626]">
+                  Discount exceeds subtotal — reduce it to proceed.
+                </p>
+              )}
+              {cashierDiscountWarning && !discountExceedsSubtotal && (
+                <p className="text-xs font-medium text-[#DC2626]">
+                  Discount exceeds {CASHIER_MAX_DISCOUNT_PCT}% — not allowed for cashiers.
+                </p>
+              )}
+
+              {/* Payment method — segmented buttons */}
+              <div className="space-y-1.5">
+                <p className="text-sm text-muted-foreground">Payment method</p>
+                <div className="flex rounded-lg border border-border overflow-hidden">
+                  {(['cash', 'card', 'online'] as const).map((method, idx) => (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => { setPaymentMethod(method); resetIdempotency(); }}
+                      className={[
+                        'flex-1 py-2.5 text-sm font-medium transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary',
+                        idx !== 0 ? 'border-l border-border' : '',
+                        paymentMethod === method
+                          ? 'bg-primary text-white'
+                          : 'bg-card text-foreground hover:bg-muted',
+                      ].join(' ')}
+                    >
+                      {method.charAt(0).toUpperCase() + method.slice(1)}
+                    </button>
+                  ))}
                 </div>
+              </div>
 
-                {paymentMethod === 'cash' && (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <label className="shrink-0 text-sm">Cash received (Rs):</label>
-                      <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="w-24"
-                        value={cashTendered}
-                        onChange={e => setCashTendered(e.target.value)}
-                        placeholder="0.00"
-                      />
+              {/* Cash received (cash only) */}
+              {paymentMethod === 'cash' && (
+                <div className="space-y-2">
+                  <label htmlFor="cash-received" className="text-sm text-muted-foreground">
+                    Cash received (Rs)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      id="cash-received"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      className="h-11 w-28 rounded-lg tabular-nums focus:ring-2 focus:ring-primary"
+                      value={cashTendered}
+                      onChange={e => setCashTendered(e.target.value)}
+                      placeholder="0.00"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-11 rounded-lg"
+                      onClick={() => setCashTendered(totalRupeesValue.toString())}
+                    >
+                      Exact
+                    </Button>
+                    {next500 > totalRupeesValue && (
                       <Button
                         type="button"
-                        size="sm"
                         variant="outline"
-                        className="h-8 px-2 text-xs"
-                        onClick={() => setCashTendered(totalRupeesValue.toString())}
+                        size="sm"
+                        className="h-11 rounded-lg tabular-nums"
+                        onClick={() => setCashTendered(next500.toString())}
                       >
-                        Exact
+                        {next500}
                       </Button>
-                      {next500 > totalRupeesValue && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-8 px-2 text-xs"
-                          onClick={() => setCashTendered(next500.toString())}
-                        >
-                          {next500}
-                        </Button>
-                      )}
-                      {next1000 > totalRupeesValue && next1000 !== next500 && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-8 px-2 text-xs"
-                          onClick={() => setCashTendered(next1000.toString())}
-                        >
-                          {next1000}
-                        </Button>
-                      )}
-                    </div>
-                    {cashTendered !== '' && (
-                      <p className={`text-sm font-medium ${changePaisa < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                        Change to return: {changeRupees}{changePaisa < 0 ? ' (shortfall)' : ''}
-                      </p>
+                    )}
+                    {next1000 > totalRupeesValue && next1000 !== next500 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-11 rounded-lg tabular-nums"
+                        onClick={() => setCashTendered(next1000.toString())}
+                      >
+                        {next1000}
+                      </Button>
                     )}
                   </div>
-                )}
-
-                <div className="flex items-center justify-between border-t pt-3">
-                  <span className="font-semibold">Total</span>
-                  <span className="text-lg font-bold">{totalRupees}</span>
+                  {cashTendered !== '' && (
+                    <p
+                      className={`text-sm font-medium tabular-nums ${changePaisa < 0 ? 'text-[#DC2626]' : 'text-[#15803D]'}`}
+                      style={rubikFont}
+                    >
+                      Change to return: {changeRupees}{changePaisa < 0 ? ' (shortfall)' : ''}
+                    </p>
+                  )}
                 </div>
+              )}
 
-                <Button
-                  className="w-full"
-                  onClick={handleCheckout}
-                  disabled={checkoutDisabled}
+              {/* Total */}
+              <div className="flex items-center justify-between border-t border-border pt-4">
+                <span className="text-base font-semibold text-foreground">Total</span>
+                <span
+                  className="text-3xl font-bold tabular-nums text-foreground"
+                  style={rubikFont}
                 >
-                  {isSubmitting ? 'Processing...' : 'Checkout'}
-                </Button>
+                  {totalRupees}
+                </span>
+              </div>
 
-                {disabledReason && (
-                  <p className="text-center text-xs text-muted-foreground">
-                    {disabledReason}
-                  </p>
-                )}
+              {/* Checkout button */}
+              <Button
+                className="h-14 w-full rounded-xl text-lg font-semibold bg-primary text-white hover:bg-primary/90 focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 transition-colors duration-150"
+                onClick={handleCheckout}
+                disabled={checkoutDisabled}
+              >
+                {isSubmitting ? 'Processing…' : 'Checkout'}
+              </Button>
 
-                {statusMessage && (
-                  <p className={`text-sm ${
-                    statusMessage.kind === 'error'
-                      ? 'text-destructive'
-                      : statusMessage.kind === 'success'
-                      ? 'text-green-600 dark:text-green-400'
-                      : 'text-muted-foreground'
-                  }`}>
-                    {statusMessage.text}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
+              {/* Disabled reason */}
+              {disabledReason && (
+                <p className="text-center text-xs text-muted-foreground">
+                  {disabledReason}
+                </p>
+              )}
+
+              {/* Status messages */}
+              {statusMessage && statusMessage.kind === 'success' && (
+                <div className="flex items-start gap-2 rounded-lg border border-[#15803D] bg-[#F0FDF4] p-3">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" aria-hidden="true" />
+                  <p className="text-sm text-[#15803D]">{statusMessage.text}</p>
+                </div>
+              )}
+              {statusMessage && statusMessage.kind === 'error' && (
+                <p className="text-sm text-[#DC2626]">{statusMessage.text}</p>
+              )}
+              {statusMessage && statusMessage.kind === 'info' && (
+                <p className="text-sm text-muted-foreground">{statusMessage.text}</p>
+              )}
+            </div>
           </div>
-
         </div>
-      </main>
+
+      </div>
+    </main>
   );
 }
