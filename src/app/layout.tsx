@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
-import { Rubik, Nunito_Sans } from "next/font/google";
+import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 
-const rubik = Rubik({
-  variable: "--font-rubik",
+const inter = Inter({
+  variable: "--font-body",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   display: "swap",
   fallback: ["system-ui", "sans-serif"],
 });
 
-const nunitoSans = Nunito_Sans({
-  variable: "--font-nunito-sans",
+const fraunces = Fraunces({
+  variable: "--font-heading",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["600", "700"],
   display: "swap",
-  fallback: ["system-ui", "sans-serif"],
+  axes: [],
+  fallback: ["Georgia", "serif"],
 });
 
 export const metadata: Metadata = {
-  title: "Metro POS",
+  title: "Ahmad Store POS",
   description: "Point of Sale terminal",
 };
 
@@ -27,9 +27,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${rubik.variable} ${nunitoSans.variable} h-full antialiased`}
+      className={`${inter.variable} ${fraunces.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-[family-name:var(--font-nunito-sans)]">
+      <body
+        className="min-h-full flex flex-col"
+        style={{ fontFamily: "var(--font-body, system-ui, sans-serif)" }}
+      >
         {children}
       </body>
     </html>
