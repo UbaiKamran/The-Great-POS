@@ -2,6 +2,7 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/money";
 
@@ -64,6 +65,9 @@ export async function checkoutSale(payload: any) {
     // Fallback generic error
     return { error: 'Checkout failed. Please try again.' };
   }
+
+  // Bust the cache so the client router.refresh() sees updated stock
+  revalidatePath('/pos');
 
   // Expected data: { sale_id, invoice_no, total_paisa }
   return {
