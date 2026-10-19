@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { LogoutButton } from '@/components/logout-button';
+import { PosHeader } from './pos-header';
 import PosUI from './PosUI';
 
 export const dynamic = 'force-dynamic';
@@ -28,13 +28,20 @@ export default async function PosPage() {
     .eq('is_active', true);
 
   return (
-    <PosUI
-      userName={profile.full_name}
-      userRole={profile.role}
-      businessName={settings?.business_name || 'POS Register'}
-      currency={settings?.currency || 'PKR'}
-      taxRateBps={settings?.tax_rate_bps ?? 0}
-      products={products ?? []}
-    />
+    <div className="min-h-screen bg-muted/20">
+      <PosHeader
+        businessName={settings?.business_name || 'POS Register'}
+        userName={profile.full_name}
+        userRole={profile.role}
+      />
+      <PosUI
+        userName={profile.full_name}
+        userRole={profile.role}
+        businessName={settings?.business_name || 'POS Register'}
+        currency={settings?.currency || 'PKR'}
+        taxRateBps={settings?.tax_rate_bps ?? 0}
+        products={products ?? []}
+      />
+    </div>
   );
 }
