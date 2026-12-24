@@ -117,8 +117,8 @@ begin
     '[{"product_id":"11111111-1111-1111-1111-111111111111","qty":1}]',
     'cash', 0, v_key
   );
-  select stock_qty into v_stock from public.products
-  where id = '11111111-1111-1111-1111-111111111111';
+  select (e->>'stock_qty')::int into v_stock from jsonb_array_elements(public.pos_catalog()) e
+   where e->>'id' = '11111111-1111-1111-1111-111111111111';
 
   if (v_r1->>'sale_id') = (v_r2->>'sale_id') then
     raise notice 'TEST 3 PASS: Idempotency works – same sale_id returned, stock_qty=%', v_stock;
@@ -143,16 +143,16 @@ declare
   v_after  integer;
   v_result jsonb;
 begin
-  select stock_qty into v_before from public.products
-  where id = '11111111-1111-1111-1111-111111111111';
+  select (e->>'stock_qty')::int into v_before from jsonb_array_elements(public.pos_catalog()) e
+   where e->>'id' = '11111111-1111-1111-1111-111111111111';
 
   v_result := public.create_sale(
     '[{"product_id":"11111111-1111-1111-1111-111111111111","qty":2}]',
     'card', 0, gen_random_uuid()
   );
 
-  select stock_qty into v_after from public.products
-  where id = '11111111-1111-1111-1111-111111111111';
+  select (e->>'stock_qty')::int into v_after from jsonb_array_elements(public.pos_catalog()) e
+   where e->>'id' = '11111111-1111-1111-1111-111111111111';
 
   if v_after = v_before - 2 then
     raise notice 'TEST 4 PASS: Stock decremented correctly (% -> %)', v_before, v_after;
