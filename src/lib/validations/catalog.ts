@@ -38,6 +38,7 @@ export const createProductSchema = z.object({
     .transform((val) => (val && val.length > 0 ? val : null)),
   price_rupees: z.coerce.number().min(0, 'Price must be greater than or equal to 0'),
   cost_rupees: z.coerce.number().min(0, 'Cost must be greater than or equal to 0').default(0),
+  reorder_level: z.coerce.number().int('Reorder level must be a whole number').min(0).max(1_000_000),
 });
 
 export const updateProductSchema = z.object({
@@ -65,6 +66,7 @@ export const updateProductSchema = z.object({
     .transform((val) => (val && val.length > 0 ? val : null)),
   price_rupees: z.coerce.number().min(0, 'Price must be greater than or equal to 0'),
   cost_rupees: z.coerce.number().min(0, 'Cost must be greater than or equal to 0').default(0),
+  reorder_level: z.coerce.number().int('Reorder level must be a whole number').min(0).max(1_000_000),
 });
 
 export const toggleProductStatusSchema = z.object({
@@ -77,7 +79,7 @@ export const adjustStockSchema = z.object({
   change_qty: z.coerce
     .number()
     .int('Quantity must be an integer')
-    .refine((val) => val !== 0, 'Quantity adjustment cannot be zero'),
+    .refine((val) => val !== 0, 'That matches the current stock, so there is nothing to change'),
   reason: z.string().trim().min(1, 'Reason is required').max(255, 'Reason too long'),
 });
 

@@ -1,77 +1,61 @@
-// src/app/pos/actions.ts
-"use server";
+'use server';
 
-import { z } from "zod";
-import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { dbError } from '@/lib/action-result';
+import { getStaff } from '@/lib/auth';
+import { loadReceipt, type ReceiptData } from '@/lib/receipt';
+import { createClient } from '@/lib/supabase/server';
+import type { PosCustomer } from './types';
 
 const checkoutSchema = z.object({
-  items: z.array(
-    z.object({
-      product_id: z.string(),
-      qty: z.coerce.number().int().positive(),
-    })
-  ),
-  payment_method: z.enum(["cash", "card", "online"]),
-  discount_paisa: z.coerce.number().int().nonnegative(),
-  idempotency_key: z.string().uuid(),
+  items: z.array(z.object({ product_id: z.uuid(), qty: z.number().int().min(1).max(1000) })).min(1, 'The bill is empty').max(100, 'A bill can have up to 100 different items'),
+  method: z.enum(['cash', 'card', 'online', 'credit']),
+  discount_paisa: z.number().int().nonnegative(),
+  /** Cash handed over, or the part paid now on a credit sale. */
+  tendered_paisa: z.number().int().nonnegative().nullable(),
+  customer_id: z.uuid().nullable(),
+  idempotency_key: z.uuid(),
 });
 
-/**
- * Server action to perform POS checkout.
- * Returns { success: true, invoice_no, total_paisa } on success
- * or { error: string } on failure with user‑friendly messages.
- */
-export async function checkoutSale(payload: unknown) {
-  const parseResult = checkoutSchema.safeParse(payload);
-  if (!parseResult.success) {
-    return { error: parseResult.error.issues[0]?.message || "Invalid checkout data" };
-  }
+export type CheckoutPayload = z.infer<typeof checkoutSchema>;
+export type CheckoutResult = { error: string } | { receipt: ReceiptData | null; invoiceNo: string };
 
-  const { items, payment_method, discount_paisa, idempotency_key } = parseResult.data;
+export async function checkoutSale(payload: CheckoutPayload): Promise<CheckoutResult> {
+  if (!(await getStaff())) return { error: 'You have been signed out. Sign in again to continue.' };
+  const parsed = checkoutSchema.safeParse(payload);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const p = parsed.data;
+  if (p.method === 'credit' && !p.customer_id) return { error: 'Choose a customer to sell on credit.' };
 
   const supabase = await createClient();
-
-  // Prepare items as JSONB for the DB function (pass array directly)
-  const p_items = items;
-
-  const { data, error } = await supabase.rpc("create_sale", {
-    p_items,
-    p_payment_method: payment_method,
-    p_discount_paisa: discount_paisa,
-    p_idempotency_key: idempotency_key,
+  const { data, error } = await supabase.rpc('create_sale', {
+    p_items: p.items,
+    p_payment_method: p.method === 'credit' ? 'cash' : p.method,
+    p_discount_paisa: p.discount_paisa,
+    p_idempotency_key: p.idempotency_key,
+    p_customer_id: p.customer_id,
+    p_tendered_paisa: p.method === 'credit' ? (p.tendered_paisa ?? 0) : p.method === 'cash' ? p.tendered_paisa : null,
   });
+  if (error) return { error: dbError(error) };
 
-  if (error) {
-    // Log detailed error server‑side for debugging
-    console.error('Checkout RPC error', {
-      code: error.code,
-      message: error.message,
-      details: error.details,
-      hint: error.hint,
-    });
-    // The database prefixes errors with a code word, map to friendly text
-    const msg = error.message as string;
-    if (msg.startsWith('INSUFFICIENT_STOCK')) {
-      return { error: 'Insufficient stock for selected product(s).' };
-    }
-    if (msg.startsWith('DISCOUNT_TOO_HIGH')) {
-      return { error: 'Discount exceeds allowed limit.' };
-    }
-    if (msg.startsWith('INACTIVE_PRODUCT')) {
-      return { error: 'One or more selected products are inactive.' };
-    }
-    // Fallback generic error
-    return { error: 'Checkout failed. Please try again.' };
-  }
-
-  // Bust the cache so the client router.refresh() sees updated stock
   revalidatePath('/pos');
+  return { receipt: await loadReceipt(supabase, data.sale_id), invoiceNo: data.invoice_no };
+}
 
-  // Expected data: { sale_id, invoice_no, total_paisa }
-  return {
-    success: true,
-    invoice_no: data?.invoice_no,
-    total_paisa: data?.total_paisa,
-  };
+const customerSchema = z.object({
+  name: z.string().trim().min(2, 'Enter a name').max(120),
+  phone: z.string().trim().max(30).transform((v) => v || null),
+});
+
+export async function addCustomer(data: FormData): Promise<{ error?: string; customer?: PosCustomer }> {
+  if (!(await getStaff())) return { error: 'You have been signed out. Sign in again to continue.' };
+  const parsed = customerSchema.safeParse({ name: data.get('name'), phone: data.get('phone') ?? '' });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { data: customer, error } = await supabase.from('customers').insert(parsed.data).select('id, name, phone').single();
+  if (error) return { error: dbError(error) };
+  revalidatePath('/pos');
+  return { customer };
 }

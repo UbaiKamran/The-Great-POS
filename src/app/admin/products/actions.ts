@@ -1,7 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { dbError } from '@/lib/action-result';
+import { adminAction } from '@/lib/auth';
 import {
   createProductSchema,
   updateProductSchema,
@@ -13,31 +14,8 @@ import {
 } from '@/lib/validations/catalog';
 import { rupeesToPaisa } from '@/lib/money';
 
-async function verifyAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error('Unauthorized');
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role, is_active')
-    .eq('id', user.id)
-    .single();
-
-  if (!profile || profile.role !== 'admin' || !profile.is_active) {
-    throw new Error('Forbidden: Admin access required');
-  }
-
-  return { supabase, user };
-}
-
 export async function createProduct(formData: FormData) {
-  const { supabase } = await verifyAdmin();
+  const { supabase } = await adminAction();
 
   const rawData = {
     name: formData.get('name'),
@@ -46,6 +24,7 @@ export async function createProduct(formData: FormData) {
     category_id: formData.get('category_id') || null,
     price_rupees: formData.get('price_rupees'),
     cost_rupees: formData.get('cost_rupees') || 0,
+    reorder_level: formData.get('reorder_level') ?? 5,
   };
 
   const parsed = createProductSchema.safeParse(rawData);
@@ -63,6 +42,7 @@ export async function createProduct(formData: FormData) {
     category_id: parsed.data.category_id,
     price_paisa,
     cost_paisa,
+    reorder_level: parsed.data.reorder_level,
     is_active: true,
   });
 
@@ -71,15 +51,15 @@ export async function createProduct(formData: FormData) {
       if (error.message.includes('sku')) return { error: 'A product with this SKU already exists.' };
       if (error.message.includes('barcode')) return { error: 'A product with this barcode already exists.' };
     }
-    return { error: error.message };
+    return { error: dbError(error) };
   }
 
-  revalidatePath('/admin/products');
-  return { success: true };
+  revalidatePath('/admin', 'layout');
+  return { success: true as const };
 }
 
 export async function updateProduct(formData: FormData) {
-  const { supabase } = await verifyAdmin();
+  const { supabase } = await adminAction();
 
   const rawData = {
     id: formData.get('id'),
@@ -89,6 +69,7 @@ export async function updateProduct(formData: FormData) {
     category_id: formData.get('category_id') || null,
     price_rupees: formData.get('price_rupees'),
     cost_rupees: formData.get('cost_rupees') || 0,
+    reorder_level: formData.get('reorder_level') ?? 5,
   };
 
   const parsed = updateProductSchema.safeParse(rawData);
@@ -109,6 +90,7 @@ export async function updateProduct(formData: FormData) {
       category_id: parsed.data.category_id,
       price_paisa,
       cost_paisa,
+      reorder_level: parsed.data.reorder_level,
       updated_at: new Date().toISOString(),
     })
     .eq('id', parsed.data.id);
@@ -118,15 +100,15 @@ export async function updateProduct(formData: FormData) {
       if (error.message.includes('sku')) return { error: 'A product with this SKU already exists.' };
       if (error.message.includes('barcode')) return { error: 'A product with this barcode already exists.' };
     }
-    return { error: error.message };
+    return { error: dbError(error) };
   }
 
-  revalidatePath('/admin/products');
-  return { success: true };
+  revalidatePath('/admin', 'layout');
+  return { success: true as const };
 }
 
 export async function toggleProductStatus(id: string, isActive: boolean) {
-  const { supabase } = await verifyAdmin();
+  const { supabase } = await adminAction();
 
   const parsed = toggleProductStatusSchema.safeParse({ id, isActive });
   if (!parsed.success) {
@@ -142,15 +124,15 @@ export async function toggleProductStatus(id: string, isActive: boolean) {
     .eq('id', parsed.data.id);
 
   if (error) {
-    return { error: error.message };
+    return { error: dbError(error) };
   }
 
-  revalidatePath('/admin/products');
-  return { success: true };
+  revalidatePath('/admin', 'layout');
+  return { success: true as const };
 }
 
 export async function createCategory(formData: FormData) {
-  const { supabase } = await verifyAdmin();
+  const { supabase } = await adminAction();
 
   const rawData = {
     name: formData.get('name'),
@@ -167,15 +149,15 @@ export async function createCategory(formData: FormData) {
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: dbError(error) };
   }
 
-  revalidatePath('/admin/products');
-  return { success: true };
+  revalidatePath('/admin', 'layout');
+  return { success: true as const };
 }
 
 export async function updateCategory(formData: FormData) {
-  const { supabase } = await verifyAdmin();
+  const { supabase } = await adminAction();
 
   const rawData = {
     id: formData.get('id'),
@@ -196,15 +178,15 @@ export async function updateCategory(formData: FormData) {
     .eq('id', parsed.data.id);
 
   if (error) {
-    return { error: error.message };
+    return { error: dbError(error) };
   }
 
-  revalidatePath('/admin/products');
-  return { success: true };
+  revalidatePath('/admin', 'layout');
+  return { success: true as const };
 }
 
 export async function toggleCategoryStatus(id: string, isActive: boolean) {
-  const { supabase } = await verifyAdmin();
+  const { supabase } = await adminAction();
 
   const parsed = toggleCategoryStatusSchema.safeParse({ id, isActive });
   if (!parsed.success) {
@@ -220,15 +202,15 @@ export async function toggleCategoryStatus(id: string, isActive: boolean) {
     .eq('id', parsed.data.id);
 
   if (error) {
-    return { error: error.message };
+    return { error: dbError(error) };
   }
 
-  revalidatePath('/admin/products');
-  return { success: true };
+  revalidatePath('/admin', 'layout');
+  return { success: true as const };
 }
 
 export async function adjustProductStock(formData: FormData) {
-  const { supabase } = await verifyAdmin();
+  const { supabase } = await adminAction();
 
   const rawData = {
     product_id: formData.get('product_id'),
@@ -248,9 +230,9 @@ export async function adjustProductStock(formData: FormData) {
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: dbError(error) };
   }
 
-  revalidatePath('/admin/products');
-  return { success: true, new_stock: data };
+  revalidatePath('/admin', 'layout');
+  return { success: true as const, new_stock: data };
 }

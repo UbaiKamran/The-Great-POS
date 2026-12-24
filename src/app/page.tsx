@@ -20,7 +20,7 @@ export default async function HomePage() {
     .single();
 
   if (profile?.role === 'admin') {
-    redirect('/admin/users');
+    redirect('/admin');
   }
 
   redirect('/pos');

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Fraunces } from "next/font/google";
+import { BRAND_NAME } from "@/components/brand-mark";
 import "./globals.css";
 
 const inter = Inter({
@@ -19,8 +20,8 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Ahmad Store POS",
-  description: "Point of Sale terminal",
+  title: { default: BRAND_NAME, template: `%s | ${BRAND_NAME}` },
+  description: "Point of sale, stock and accounts for shops",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -72,9 +72,9 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    if (isLoginRoute) {
+    if (isLoginRoute && isActive) {
       const url = request.nextUrl.clone();
-      url.pathname = role === 'admin' ? '/admin/users' : '/pos';
+      url.pathname = role === 'admin' ? '/admin' : '/pos';
       return NextResponse.redirect(url);
     }
   }

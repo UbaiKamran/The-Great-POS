@@ -1,106 +1,62 @@
-import { redirect } from 'next/navigation';
+import { PageHeader } from '@/components/page-header';
+import { Pagination, pageNumber } from '@/components/pagination';
+import { Panel } from '@/components/panel';
+import { SegmentedLinks } from '@/components/segmented-links';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { likePattern } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
-import { LogoutButton } from '@/components/logout-button';
-import { AdminNav } from '@/components/admin-nav';
-import { ProductsManagementClient } from './products-management-client';
-import { ProductItem } from './product-dialog';
+import { CategoryDialog } from './category-dialog';
+import { EditProduct, type CategoryItem, type ProductItem } from './product-dialog';
+import { ProductsTable } from './products-table';
 
-export const dynamic = 'force-dynamic';
+const PAGE_SIZE = 25;
+const TABS = [
+  { key: 'active', label: 'On sale', href: '/admin/products' },
+  { key: 'low', label: 'Low stock', href: '/admin/products?stock=low' },
+  { key: 'archived', label: 'Archived', href: '/admin/products?stock=archived' },
+];
 
-interface PageProps {
-  searchParams: Promise<{
-    search?: string;
-    page?: string;
-  }>;
-}
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ search?: string; stock?: string; page?: string }> }) {
+  const params = await searchParams;
+  const page = pageNumber(params.page);
+  const search = params.search?.trim().slice(0, 100) || undefined;
+  const stock = params.stock === 'low' || params.stock === 'archived' ? params.stock : undefined;
 
-const PAGE_SIZE = 20;
-
-export default async function AdminProductsPage({ searchParams }: PageProps) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect('/login');
+  let query = supabase.from('products').select(
+    'id, name, sku, barcode, price_paisa, cost_paisa, stock_qty, reorder_level, category_id, is_active, categories(name)', { count: 'exact' }
+  ).eq('is_active', stock !== 'archived');
+  if (stock === 'low') query = query.eq('is_low', true);
+  if (search) {
+    const pattern = likePattern(search);
+    query = query.or(`name.ilike.${pattern},sku.ilike.${pattern},barcode.ilike.${pattern}`);
   }
-
-  const { data: currentProfile } = await supabase
-    .from('profiles')
-    .select('role, is_active')
-    .eq('id', user.id)
-    .single();
-
-  if (!currentProfile || currentProfile.role !== 'admin' || !currentProfile.is_active) {
-    redirect('/pos');
-  }
-
-  const resolvedParams = await searchParams;
-  const searchQuery = resolvedParams.search ? resolvedParams.search.trim() : '';
-  const pageParam = parseInt(resolvedParams.page || '1', 10);
-  const currentPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
-
-  const from = (currentPage - 1) * PAGE_SIZE;
-  const to = from + PAGE_SIZE - 1;
-
-  let query = supabase
-    .from('products')
-    .select(
-      'id, name, sku, barcode, price_paisa, cost_paisa, stock_qty, category_id, is_active, created_at, categories(id, name)',
-      { count: 'exact' }
-    );
-
-  if (searchQuery) {
-    // Escape commas and special characters for Supabase .or()
-    const cleanSearch = searchQuery.replace(/[%,]/g, '');
-    query = query.or(`name.ilike.%${cleanSearch}%,sku.ilike.%${cleanSearch}%,barcode.ilike.%${cleanSearch}%`);
-  }
-
-  const { data: products, count, error } = await query
-    .order('created_at', { ascending: false })
-    .range(from, to);
-
-  if (error) {
-    throw new Error(`Failed to load products: ${error.message}`);
-  }
-
-  const { data: categories, error: catError } = await supabase
-    .from('categories')
-    .select('id, name, is_active')
-    .order('name', { ascending: true });
-
-  if (catError) {
-    throw new Error(`Failed to load categories: ${catError.message}`);
-  }
+  const [{ data, count, error }, { data: categories }] = await Promise.all([
+    query.order('name').order('id').range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
+    supabase.from('categories').select('id, name, is_active').order('name'),
+  ]);
+  if (error) throw new Error(error.message);
+  const allCategories: CategoryItem[] = categories ?? [];
 
   return (
-    <div className="min-h-screen bg-muted/20">
-      <header className="border-b bg-background px-6 py-4">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold">POS Admin Console</h1>
-            <p className="text-xs text-muted-foreground">Product Catalog & Stock Management</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="text-sm font-medium text-muted-foreground">
-              Admin: <strong className="text-foreground">{user.email}</strong>
-            </span>
-            <LogoutButton />
-          </div>
-        </div>
-      </header>
-      <AdminNav />
-      <main className="mx-auto max-w-6xl p-6">
-        <ProductsManagementClient
-          products={(products as unknown as ProductItem[]) || []}
-          categories={categories || []}
-          totalCount={count ?? 0}
-          currentPage={currentPage}
-          pageSize={PAGE_SIZE}
-          searchQuery={searchQuery}
-        />
-      </main>
-    </div>
+    <>
+      <PageHeader title="Products" description="Your catalogue, prices and stock levels.">
+        <CategoryDialog categories={allCategories} />
+        <EditProduct categories={allCategories} />
+      </PageHeader>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <SegmentedLinks label="Show" options={TABS} active={stock ?? 'active'} />
+        <form className="flex gap-2">
+          {stock && <input type="hidden" name="stock" value={stock} />}
+          <Input name="search" defaultValue={search} placeholder="Name, SKU or barcode" aria-label="Search products" />
+          <Button type="submit" variant="outline">Search</Button>
+        </form>
+      </div>
+      <Panel flush>
+        <ProductsTable products={data as unknown as ProductItem[]} categories={allCategories} />
+        <Pagination page={page} pageSize={PAGE_SIZE} count={count ?? 0} params={{ search, stock }} noun="products" />
+      </Panel>
+    </>
   );
 }

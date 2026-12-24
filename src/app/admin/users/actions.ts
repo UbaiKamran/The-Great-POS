@@ -1,35 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { adminAction } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createUserSchema, toggleUserStatusSchema } from '@/lib/validations/auth';
 
-async function verifyAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error('Unauthorized');
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role, is_active')
-    .eq('id', user.id)
-    .single();
-
-  if (!profile || profile.role !== 'admin' || !profile.is_active) {
-    throw new Error('Forbidden: Admin access required');
-  }
-
-  return user;
-}
-
-export async function createCashier(formData: FormData) {
-  await verifyAdmin();
+export async function createStaff(formData: FormData) {
+  await adminAction();
 
   const rawData = {
     email: formData.get('email'),
@@ -48,19 +25,17 @@ export async function createCashier(formData: FormData) {
     email: parsed.data.email,
     password: parsed.data.password,
     email_confirm: true,
-    user_metadata: {
-      full_name: parsed.data.fullName,
-      role: parsed.data.role,
-    },
+    user_metadata: { full_name: parsed.data.fullName },
+    // Only the server can set app_metadata, so roles cannot be faked at sign-up.
+    app_metadata: { role: parsed.data.role },
   });
 
   if (error) {
     return { error: error.message };
   }
 
-  // Ensure profile is correctly set if trigger didn't pick up metadata
   if (data.user) {
-    await adminClient
+    const { error: profileError } = await adminClient
       .from('profiles')
       .upsert({
         id: data.user.id,
@@ -69,16 +44,17 @@ export async function createCashier(formData: FormData) {
         is_active: true,
         updated_at: new Date().toISOString(),
       });
+    if (profileError) return { error: 'The login was created but its role could not be saved. Try again from this list.' };
   }
 
   revalidatePath('/admin/users');
-  return { success: true };
+  return { success: true as const };
 }
 
 export async function toggleUserStatus(userId: string, isActive: boolean) {
-  const currentAdmin = await verifyAdmin();
+  const { staff } = await adminAction();
 
-  if (currentAdmin.id === userId && !isActive) {
+  if (staff.id === userId && !isActive) {
     return { error: 'You cannot deactivate your own admin account.' };
   }
 
@@ -101,5 +77,5 @@ export async function toggleUserStatus(userId: string, isActive: boolean) {
   }
 
   revalidatePath('/admin/users');
-  return { success: true };
+  return { success: true as const };
 }

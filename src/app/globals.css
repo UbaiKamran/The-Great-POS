@@ -101,48 +101,13 @@
   --radius: 0.75rem;
 
   /* Charts */
-  --chart-1: #0F3D3E;
-  --chart-2: #15803D;
-  --chart-3: #B45309;
+  --chart-1: #00897B;
+  --chart-2: #C97700;
+  --chart-3: #CFC5B4;
   --chart-4: #B91C1C;
   --chart-5: #6B635A;
 
   /* Sidebar (teal) */
-  --sidebar: #0F3D3E;
-  --sidebar-foreground: #F5F1E8;
-  --sidebar-primary: #F4A62A;
-  --sidebar-primary-foreground: #211F1C;
-  --sidebar-accent: #0B3132;
-  --sidebar-accent-foreground: #F5F1E8;
-  --sidebar-border: #1A5556;
-  --sidebar-ring: #F4A62A;
-}
-
-/* Neutralise .dark — this app is light-only */
-.dark {
-  --background: #FAF7F2;
-  --foreground: #211F1C;
-  --card: #FFFFFF;
-  --card-foreground: #211F1C;
-  --popover: #FFFFFF;
-  --popover-foreground: #211F1C;
-  --primary: #0F3D3E;
-  --primary-foreground: #F5F1E8;
-  --secondary: #F3EEE6;
-  --secondary-foreground: #211F1C;
-  --muted: #F3EEE6;
-  --muted-foreground: #6B635A;
-  --accent: #EFE8DC;
-  --accent-foreground: #211F1C;
-  --destructive: #B91C1C;
-  --border: #E6DFD3;
-  --input: #D9D0C1;
-  --ring: #0F3D3E;
-  --cta: #F4A62A;
-  --cta-foreground: #211F1C;
-  --cta-hover: #E09612;
-  --success: #15803D;
-  --warning: #B45309;
   --sidebar: #0F3D3E;
   --sidebar-foreground: #F5F1E8;
   --sidebar-primary: #F4A62A;
@@ -190,3 +155,30 @@
     }
   }
 }
+
+/* ── Printing: when a receipt is on screen, print only the receipt ── */
+@media print {
+  @page { margin: 8mm; }
+  body { background: #fff; }
+  *:has(.print-area) {
+    position: static !important;
+    transform: none !important;
+    /* Tailwind's centring reads these; a plain translate reset gets optimised away. */
+    --tw-translate-x: 0 !important;
+    --tw-translate-y: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  *:has(.print-area) > *:not(.print-area):not(:has(.print-area)) { display: none !important; }
+  .print-area { width: 76mm; }
+}
+
+/* ── Login receipt: feeds out of the printer once ── */
+@keyframes receipt-feed {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+.receipt-feed { animation: receipt-feed 1.4s steps(14, end) both; }
