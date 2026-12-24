@@ -23,6 +23,10 @@
 - warning `#B45309`
 - destructive `#B91C1C` — only for remove / delete / errors
 
+## Charts
+- `chart-1` `#00897B` sales, `chart-2` `#C97700` profit or purchases, `chart-3` `#CFC5B4` last year (context only)
+- One axis, legend for two or more series, and a table view under every chart
+
 ## Fonts
 - **Headings only**: Fraunces (weights 600, 700) — `h1`–`h4`, card titles, dialog titles, brand name
 - **Everything else**: Inter
@@ -34,12 +38,12 @@
 - Small uppercase `tracking-wide` muted section labels
 
 ## Controls
-- Buttons and inputs ≥ 44 px tall (`h-11`)
+- Register buttons and inputs ≥ 44 px tall (`h-11`); back office 40 px (`h-10`)
 - Main CTA `h-12` or `h-14`
 - Icons: `lucide-react` only, `aria-label` on icon-only buttons; no emojis or text glyphs as icons
 
 ## Motion
-- Only 150 ms color and border transitions
+- Only 150 ms color and border transitions; the one exception is the login receipt, which feeds out once
 - Respect `prefers-reduced-motion`
 
 ## Accessibility

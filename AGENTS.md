@@ -17,3 +17,4 @@
 - `scripts`: Database seed script and SQL verification tests
 - `supabase`: Database migrations, config, and schema
 - `design-system`: Design specs and brand documentation
+- `docs`: README screenshots
